@@ -45,7 +45,7 @@
             z-index: 10;
         }
 
-        /* Sisi Kiri: Visual Identity */
+        /* Sisi Kiri: Visual Identity *//
         .left {
             flex: 1;
             background: linear-gradient(135deg, #467177, #71c2ca);
