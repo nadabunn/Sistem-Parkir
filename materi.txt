@@ -1,0 +1,311 @@
+# Materi Presentasi Proyek (siap copy-paste ke 1 file `.txt`)
+
+Di bawah ini aku susun materi lengkap berbasis hasil pembacaan seluruh file yang ada di repo ini. Kamu bisa copy-paste langsung ke slide.
+Catatan: [README.md](cci:7://file:///Volumes/HDD/CODE/Sistem-Parkir/README.md:0:0-0:0) di proyek ini terdeteksi mengandung null bytes (korup/encoding aneh), sehingga isi README tidak bisa dibaca normal—tetapi materi di bawah sudah disusun dari kode sumber.
+
+---
+
+## 1) Judul Proyek
+Sistem Parkir (Park io)
+Aplikasi manajemen parkir berbasis web untuk mengelola:
+- Operasional kendaraan masuk/keluar
+- Area parkir dan kapasitas
+- Tarif parkir per jenis kendaraan
+- Rekap transaksi untuk owner
+- Audit log aktivitas
+
+---
+
+## 2) Ringkasan Singkat (Executive Summary)
+Proyek ini adalah aplikasi web PHP native (tanpa framework) yang menggunakan MySQL sebagai database. Aplikasi menerapkan login berbasis session dan membagi akses menjadi 3 role:
+- Admin: mengelola master data (user, area parkir, tarif) dan memantau log aktivitas
+- Petugas: menjalankan proses kendaraan masuk/keluar serta cetak struk
+- Owner: melihat ringkasan pendapatan dan rekap transaksi (dengan filter tanggal)
+
+---
+
+## 3) Teknologi yang Digunakan
+Backend
+- PHP (native / procedural)
+- Session-based authentication (session_start(), $_SESSION)
+- MySQLi untuk koneksi & query database (mysqli_connect, mysqli_query, dll)
+
+Database
+- MySQL 
+- Nama database pada konfigurasi: sistemparkir (lihat config/koneksi.php)
+
+Frontend
+- HTML + CSS inline di masing-masing halaman (tanpa framework CSS eksternal)
+- JavaScript sederhana untuk:
+  - window.open() popup cetak struk
+  - fetch() memanggil proses keluar kendaraan (AJAX sederhana)
+
+Security terkait password
+- Hash password: password_hash()
+- Verifikasi login: password_verify()
+
+---
+
+## 4) Struktur Folder & File (Seluruh Isi Proyek)
+Root project: Sistem-Parkir/
+
+Root files
+- index.php
+  - Redirect ke login.php
+- login.php
+  - UI form login
+- proses_login.php
+  - Proses autentikasi, set session, redirect berdasarkan role
+- logout.php
+  - session_destroy() lalu redirect ke login
+- buat_user.php
+  - Helper membuat 3 user default (admin/petugas/owner) dengan password awal “123”
+- hash.php
+  - Helper menampilkan hasil password_hash("123")
+
+Config
+- Folder config/
+  - koneksi.php: koneksi MySQL (mysqli_connect("localhost","root","","sistemparkir"))
+
+Modul Admin (admin/)
+- dashboard.php: landing admin (menu utama)
+- user.php: CRUD user (list + tambah) untuk tabel users
+- tambah_user.php: form tambah user (memakai kolom nama, username, password, role)
+- edit_user.php: edit user + optional ganti password
+- hapus_user.php: hapus user
+- area.php: CRUD area parkir + hitung slot terisi (lookup ke tabel kendaraan)
+- edit_area.php: edit area parkir
+- tarif.php: list tarif
+- tambah_tarif.php: tambah tarif
+- edit_tarif.php: edit tarif
+- hapus_tarif.php: hapus tarif
+- kendaraan.php: master data kendaraan (riwayat kendaraan masuk/keluar)
+- log.php: monitoring log_aktivitas
+- tambah_kendaraan.php: file anomali (lihat bagian “Catatan Teknis/Issue”)
+
+Modul Petugas (petugas/)
+- dashboard.php: landing petugas
+- kendaraan_masuk.php: input kendaraan masuk + pilih area + cetak struk masuk
+- cetak_struk.php: tampilan struk kendaraan masuk (thermal style)
+- kendaraan_keluar.php: daftar kendaraan masih parkir + tombol proses keluar
+- proses_keluar.php: proses keluar via fetch() (AJAX), update kendaraan
+- struk_keluar.php: struk pembayaran keluar (thermal style)
+
+Modul Owner (owner/)
+- dashboard.php: ringkasan bisnis (hari ini, bulan ini, kendaraan aktif, total pendapatan)
+- rekap_transaksi.php: laporan transaksi + filter tanggal + print
+
+---
+
+## 5) Role & Hak Akses (Authorization)
+Aplikasi menggunakan $_SESSION['role'] untuk proteksi halaman.
+
+Role: Admin
+Akses:
+- Manajemen User (admin/user.php, admin/tambah_user.php, admin/edit_user.php, admin/hapus_user.php)
+- Manajemen Area Parkir (admin/area.php, admin/edit_area.php)
+- Manajemen Tarif (admin/tarif.php, admin/tambah_tarif.php, admin/edit_tarif.php, admin/hapus_tarif.php)
+- Monitoring Log Aktivitas (admin/log.php)
+- Master Data Kendaraan (admin/kendaraan.php)
+- Dashboard (admin/dashboard.php)
+
+Role: Petugas
+Akses:
+- Input Kendaraan Masuk (petugas/kendaraan_masuk.php)
+- Cetak Struk Masuk (petugas/cetak_struk.php)
+- Proses Kendaraan Keluar (petugas/kendaraan_keluar.php, petugas/proses_keluar.php)
+- Struk Keluar (petugas/struk_keluar.php)
+- Dashboard (petugas/dashboard.php)
+
+Role: Owner
+Akses:
+- Dashboard ringkasan pendapatan (owner/dashboard.php)
+- Rekap Transaksi + filter & print (owner/rekap_transaksi.php)
+
+---
+
+## 6) Alur Sistem (Business Flow)
+A) Alur Login
+1. User membuka index.php → redirect ke login.php
+2. Submit login → proses_login.php
+3. Sistem cari user: SELECT * FROM users WHERE username='$username'
+4. Jika password_verify sukses:
+   - Set $_SESSION['id_user'], $_SESSION['username'], $_SESSION['role']
+   - Redirect:
+     - admin → admin/dashboard.php
+     - petugas → petugas/dashboard.php
+     - owner → owner/dashboard.php
+
+B) Alur Kendaraan Masuk (Petugas)
+1. Petugas input:
+   - plat_nomor
+   - jenis_kendaraan (Motor/Mobil/Lainnya)
+   - id_area (pilih area parkir)
+2. Sistem cek kapasitas area:
+   - Hitung terisi: jumlah kendaraan status='masuk' pada area tersebut
+   - Jika penuh → blok & tampilkan alert “Area penuh!”
+3. Insert kendaraan:
+   - INSERT INTO kendaraan (plat_nomor, jenis_kendaraan, waktu_masuk, status, id_area) VALUES (..., NOW(), 'masuk', ...)
+4. Catat log aktivitas:
+   - INSERT INTO log_aktivitas(username, role, aktivitas) VALUES (..., 'petugas', 'Menambahkan kendaraan masuk ...')
+5. Cetak struk masuk:
+   - popup cetak_struk.php?id=<id_kendaraan>
+
+C) Alur Kendaraan Keluar (Petugas)
+1. Petugas membuka daftar kendaraan aktif (status='masuk')
+2. Klik “Proses Keluar”
+3. Sistem menghitung durasi parkir:
+   - Durasi = ceil((now - waktu_masuk) / 3600)
+   - Minimal 1 jam
+4. Ambil tarif:
+   - SELECT harga_per_jam FROM tarif WHERE jenis_kendaraan='<jenis>'
+5. Hitung total:
+   - total = durasi * harga_per_jam
+6. Update kendaraan:
+   - UPDATE kendaraan SET waktu_keluar=NOW(), status='keluar', biaya='<total>' WHERE id_kendaraan='<id>'
+7. Cetak struk keluar:
+   - struk_keluar.php?id=<id_kendaraan>
+
+D) Alur Owner (Monitoring Bisnis)
+1. Owner dashboard menghitung:
+   - Pendapatan hari ini: SUM(biaya) untuk DATE(waktu_keluar)=hari_ini
+   - Pendapatan bulan ini: SUM(biaya) untuk MONTH(waktu_keluar)=bulan_ini AND YEAR(waktu_keluar)=tahun_ini
+   - Total pendapatan: SUM(biaya) untuk status='keluar'
+   - Kendaraan aktif: COUNT(*) untuk status='masuk'
+2. Rekap transaksi:
+   - Data transaksi kendaraan yang sudah keluar (status='keluar')
+   - Filter tanggal: DATE(waktu_keluar) BETWEEN tanggal_awal AND tanggal_akhir
+   - Total pendapatan terfilter dihitung SUM(biaya) sesuai filter
+   - Bisa print (CSS @media print)
+
+---
+
+## 7) Desain Database (Berdasarkan Query di Kode)
+Tidak ada file .sql di repo, jadi skema berikut disimpulkan dari kolom yang dipakai di query.
+
+Tabel: users
+Kolom yang dipakai di kode:
+- id_user (primary key)
+- nama (dipakai di buat_user.php dan tambah_user.php)
+- username
+- password (hash)
+- role (admin/petugas/owner)
+
+Tabel: area_parkir
+Kolom:
+- id_area (primary key)
+- nama_area
+- kapasitas
+
+Tabel: tarif
+Kolom:
+- id_tarif (primary key)
+- jenis_kendaraan (Motor/Mobil/Lainnya)
+- harga_per_jam
+
+Tabel: kendaraan
+Kolom:
+- id_kendaraan (primary key)
+- plat_nomor
+- jenis_kendaraan
+- waktu_masuk (datetime)
+- waktu_keluar (datetime, nullable)
+- status (‘masuk’ / ‘keluar’)
+- biaya (numeric, nullable/0 saat masih masuk)
+- id_area (foreign key → area_parkir.id_area)
+
+Tabel: log_aktivitas
+Kolom:
+- username
+- role
+- aktivitas
+- waktu (diasumsikan ada default timestamp; admin log mengurutkan ORDER BY waktu DESC)
+
+---
+
+## 8) Fitur Utama (Untuk Slide “Features”)
+- Multi-role login (Admin / Petugas / Owner)
+- Manajemen user (Admin): tambah, edit (termasuk update password), hapus
+- Manajemen area parkir (Admin): tambah/edit/hapus, hitung terisi & sisa
+- Manajemen tarif (Admin): CRUD tarif per jenis kendaraan
+- Kendaraan masuk (Petugas): input + validasi kapasitas + cetak struk
+- Kendaraan keluar (Petugas): hitung durasi + hitung biaya otomatis + struk pembayaran
+- Rekap & ringkasan bisnis (Owner): ringkasan pendapatan + rekap filter tanggal + print
+- Audit log: pencatatan aktivitas transaksi
+
+---
+
+## 9) Entry Point & Navigasi
+- Entry browser: index.php → login.php
+- Navigasi link langsung antar file PHP (tanpa routing framework):
+  - admin/*.php
+  - petugas/*.php
+  - owner/*.php
+
+---
+
+## 10) Cara Setup & Menjalankan
+Kebutuhan
+- Apache/Nginx (atau XAMPP/Laragon)
+- PHP 7+ (agar kompatibel dengan password_hash)
+- MySQL/MariaDB
+- Database bernama: sistemparkir
+
+Konfigurasi DB
+- File: config/koneksi.php
+  - host: localhost
+  - user: root
+  - pass: kosong
+  - db: sistemparkir
+
+Seeding user awal (opsional)
+- Jalankan buat_user.php sekali untuk membuat akun default:
+  - admin / 123
+  - petugas / 123
+  - owner / 123
+
+---
+
+## 11) Catatan Teknis / Temuan Penting (Issue & Improvement)
+- admin/tambah_kendaraan.php tampak tidak sesuai nama:
+  - Isinya CRUD user, memakai tabel user (bukan users)
+  - Redirect ke manajemen_user.php yang tidak terlihat ada di struktur
+- Beberapa redirect salah path:
+  - admin/tarif.php, admin/log.php, admin/edit_tarif.php, admin/tambah_tarif.php memakai ../auth/login.php, padahal login ada di ../login.php
+- admin/hapus_user.php redirect ke dashboard_admin.php (yang tidak ada); dashboard admin yang ada: admin/dashboard.php
+- Query login di proses_login.php belum menggunakan prepared statement → potensi SQL injection (meski beberapa halaman lain sudah memakai mysqli_real_escape_string)
+
+---
+
+## 12) Nilai Tambah Proyek
+- Pembagian peran jelas (admin/petugas/owner) dengan pembatasan akses
+- Otomatisasi perhitungan biaya parkir
+- Kontrol kapasitas area parkir
+- Audit log aktivitas untuk monitoring
+
+---
+
+## 13) Usulan Pengembangan (Future Work)
+- Rapikan inkonsistensi file/redirect
+- Terapkan prepared statement untuk query kritikal (login/CRUD)
+- Tambah export laporan (CSV/PDF)
+- Tambah fitur pembayaran cashless, tarif progresif, member/diskon
+- Sertakan file schema/migrasi .sql untuk instalasi database yang konsisten
+
+---
+
+## Outline Slide (Rekomendasi)
+1. Cover: Sistem Parkir (Park io)
+2. Latar Belakang Masalah
+3. Tujuan Proyek
+4. Teknologi yang Digunakan
+5. Arsitektur & Struktur Folder
+6. Role & Hak Akses
+7. Fitur Admin
+8. Fitur Petugas (Masuk/Keluar + Struk)
+9. Fitur Owner (Ringkasan + Rekap)
+10. Desain Database (Tabel & Relasi)
+11. Alur Proses (Flowchart singkat)
+12. Temuan Teknis & Evaluasi
+13. Rencana Pengembangan
+14. Penutup
